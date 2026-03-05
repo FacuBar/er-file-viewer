@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Elden Ring Save Viewer</title>
+        <style>
+            *,
+            *::before,
+            *::after {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+
+            :root {
+                --bg: #0d0d0d;
+                --bg2: #181818;
+                --bg3: #222;
+                --gold: #c9a84c;
+                --gold-dim: #8a6e2f;
+                --text: #e0d8c8;
+                --text-dim: #7a7060;
+                --red: #c0392b;
+            }
+
+            body {
+                background: var(--bg);
+                color: var(--text);
+                font-family: "Segoe UI", system-ui, sans-serif;
+                min-height: 100vh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 2rem 1rem 4rem;
+            }
+
+            header {
+                text-align: center;
+                margin-bottom: 2rem;
+            }
+
+            header h1 {
+                font-size: 1.9rem;
+                font-weight: 700;
+                letter-spacing: 0.18em;
+                text-transform: uppercase;
+                color: var(--gold);
+                text-shadow: 0 0 24px rgba(201, 168, 76, 0.35);
+            }
+
+            header p {
+                margin-top: 0.35rem;
+                font-size: 0.8rem;
+                color: var(--text-dim);
+                letter-spacing: 0.06em;
+            }
+
+            #drop-zone {
+                width: 100%;
+                max-width: 680px;
+                border: 2px dashed var(--gold-dim);
+                border-radius: 8px;
+                padding: 2.5rem 2rem;
+                text-align: center;
+                cursor: pointer;
+                transition:
+                    border-color 0.15s,
+                    background 0.15s;
+                background: var(--bg2);
+                margin-bottom: 2.5rem;
+                user-select: none;
+            }
+
+            #drop-zone:hover,
+            #drop-zone.drag-over {
+                border-color: var(--gold);
+                background: #1e1a10;
+            }
+
+            #drop-zone svg {
+                display: block;
+                margin: 0 auto 1rem;
+                opacity: 0.55;
+            }
+
+            #drop-zone .drop-label {
+                font-size: 1rem;
+                color: var(--text-dim);
+                letter-spacing: 0.06em;
+            }
+
+            #drop-zone .drop-label span {
+                color: var(--gold);
+                text-decoration: underline;
+                text-underline-offset: 3px;
+            }
+
+            #drop-zone .drop-hint {
+                margin-top: 0.5rem;
+                font-size: 0.72rem;
+                color: var(--text-dim);
+                opacity: 0.6;
+            }
+
+            #file-input {
+                display: none;
+            }
+
+            #status {
+                width: 100%;
+                max-width: 680px;
+                margin-bottom: 1.5rem;
+                font-size: 0.85rem;
+                min-height: 1.2em;
+            }
+
+            #status.error {
+                color: var(--red);
+            }
+            #status.info {
+                color: var(--gold-dim);
+            }
+
+            .spinner {
+                display: inline-block;
+                width: 14px;
+                height: 14px;
+                border: 2px solid var(--gold-dim);
+                border-top-color: var(--gold);
+                border-radius: 50%;
+                animation: spin 0.7s linear infinite;
+                vertical-align: middle;
+                margin-right: 0.4rem;
+            }
+            @keyframes spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+
+            #cards {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+                gap: 1.25rem;
+                width: 100%;
+                max-width: 1040px;
+            }
+
+            .card {
+                background: var(--bg2);
+                border: 1px solid #2e2a1e;
+                border-radius: 8px;
+                padding: 1.25rem 1.25rem 1.4rem;
+                display: flex;
+                flex-direction: column;
+                gap: 0.4rem;
+                transition:
+                    border-color 0.15s,
+                    box-shadow 0.15s;
+            }
+
+            .card:hover {
+                border-color: var(--gold-dim);
+                box-shadow: 0 0 18px rgba(201, 168, 76, 0.08);
+            }
+
+            .card-name {
+                font-size: 1.1rem;
+                font-weight: 700;
+                letter-spacing: 0.1em;
+                text-transform: uppercase;
+                color: var(--gold);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .card-level {
+                font-size: 0.82rem;
+                color: var(--text-dim);
+                letter-spacing: 0.05em;
+            }
+
+            .card-level strong {
+                color: var(--text);
+                font-size: 0.95rem;
+            }
+
+            .card-divider {
+                height: 1px;
+                background: #2e2a1e;
+                margin: 0.35rem 0;
+            }
+
+            .card-row {
+                display: flex;
+                justify-content: space-between;
+                font-size: 0.8rem;
+                color: var(--text-dim);
+            }
+
+            .card-row .val {
+                color: var(--text);
+            }
+
+            .card-placeholder {
+                font-size: 0.72rem;
+                color: var(--text-dim);
+                opacity: 0.4;
+                font-style: italic;
+                margin-top: 0.25rem;
+            }
+
+            .stat-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 0.5rem 0;
+                margin-top: 0.1rem;
+            }
+
+            .stat-cell {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.1rem;
+            }
+
+            .stat-label {
+                font-size: 0.6rem;
+                letter-spacing: 0.06em;
+                color: var(--text-dim);
+            }
+
+            .stat-value {
+                font-size: 0.9rem;
+                font-weight: 600;
+                color: var(--text);
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <h1>Elden Ring Save Viewer</h1>
+            <p>
+                File saves are parsed entirely in your browser, nothing is
+                uploaded
+            </p>
+        </header>
+
+        <div
+            id="drop-zone"
+            role="button"
+            tabindex="0"
+            aria-label="Upload save file"
+        >
+            <svg
+                width="40"
+                height="40"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#c9a84c"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <div class="drop-label">
+                Drag &amp; drop your file save here &mdash; or
+                <span>click to browse</span>
+            </div>
+            <div class="drop-hint">
+                usually found at: %AppData%\EldenRing\&lt;steamid&gt;\ERXXXX.sl2
+                &nbsp;&bull;&nbsp; support for .sl2 and .co2
+            </div>
+            <input type="file" id="file-input" accept=".sl2,.co2" />
+        </div>
+
+        <div id="status" role="status" aria-live="polite"></div>
+        <div id="cards" aria-label="Character slots"></div>
+
+        <script>
+            "use strict";
+
+            /*
+            // http://soulsmodding.wikidot.com/format:sl2
+
+            // offset: 0x0
+            // size: Ox40
+            struct SaveFileHeader {
+                uint32_t magic32_0; // magic header => "BND4"
+                // 8 bytes of non relevant data
+                uint32_t slot_count; // it seems that all slots but the last 2 ones are allocated for the customer; the prior to the last one seems to have a summary of the profiles, the last one contains unknown data
+                // 24 bytes of non relevant data
+                uint32_t size; // Size of the file header in bytes (Including slot header array and title arrays) => 768
+                // 20 bytes of non relevant data
+            }
+
+            // offset: 0x40 + (slot_idx * 0x20)
+            // size: 0x20
+            struct SaveSlotHeader {
+                // 8 bytes of non relevant data
+                const uint32_t slot_size; // Size of save slot (not including 12 trailing 0 bytes) => 2621456
+                // 4 bytes of non relevant data
+                uint32_t offset; // Offset (from start of file) of save slot struct. => header->size + (PriorSaveSlotHeader->slot_size)
+                // 4 bytes of non revenalt data
+                // 8 bytes of non relevant data
+            }
+
+            // offset: 0x40 + (slot_count * 0x20) + (slot_idx * 0x1a)
+            // size: 0x1a
+            struct SaveSlotTitle {
+              // 26 bytes of non relevant data
+            }
+
+
+            // offset: save_headers[idx]->offset
+            // size: save_headers[idx]->slot_size
+            struct SaveEntry {
+                uint8_t CHECKSUM_HEADER[16];
+
+                // Remaining DATA: https://github.com/ClayAmore/ER-Save-Editor/blob/master/src/save/common/save_slot.rs (for the first 10 save slots, save slot 11 is the summary section, we're not insterested in the 12th save slot)
+            }
+
+            struct SaveFile {
+                SaveFileHeader header;
+                SaveSlotHeader save_headers[slot_count];
+                SaveSlotTitle save_titles[slot_count];
+                SaveEntry saves[slot_count]; //the [slot_count-1]th of these stores summarys of the remaining profiles
+            }
+            */
+
+            function validateBND4(buffer) {
+                if (buffer.byteLength < 4) return false;
+                const b = new Uint8Array(buffer, 0, 4);
+                return (
+                    b[0] === 0x42 &&
+                    b[1] === 0x4e &&
+                    b[2] === 0x44 &&
+                    b[3] === 0x34
+                );
+            }
+
+            function decodeUTF16LE(buffer, byteOffset, byteLength) {
+                const bytes = new Uint8Array(buffer, byteOffset, byteLength);
+                let str = "";
+                for (let i = 0; i + 1 < byteLength; i += 2) {
+                    const cp = bytes[i] | (bytes[i + 1] << 8);
+                    if (cp === 0) break;
+                    str += String.fromCodePoint(cp);
+                }
+                return str;
+            }
+
+            const SUMMARY_OFFSET = 0x1901d0e;
+            const SUMMARY_STRIDE = 588; // bytes per summary record
+            const NUM_SLOTS = 10;
+            function readSummary(buffer) {
+                const view = new DataView(buffer);
+                const slots = [];
+                for (let n = 0; n < NUM_SLOTS; n++) {
+                    const base = SUMMARY_OFFSET + n * SUMMARY_STRIDE;
+                    const name = decodeUTF16LE(buffer, base, 0x20);
+                    const level = view.getUint16(base + 0x22, true);
+                    const playtimeSecs = view.getUint32(base + 0x26, true);
+                    slots.push({
+                        slot: n,
+                        name,
+                        level,
+                        playtimeSecs,
+                        isActive: name.length > 0,
+                    });
+                }
+                return slots;
+            }
+
+            // Returns { offset, size } for the SaveEntry of slot n from the file header
+            function getSlotEntry(buffer, n) {
+                const view = new DataView(buffer);
+                const saveSlotOffset = 0x40 + n * 0x20;
+                return {
+                    size: view.getUint32(saveSlotOffset + 0x08, true),
+                    offset: view.getUint32(saveSlotOffset + 0x10, true),
+                };
+            }
+
+            // Scans the raw slot block for the death counter signature:
+            //   [deathCount:i32 LE] [0xFFFFFFFF:u32 LE] [0x00000800:u32 LE]
+            function findDeathCount(buffer, entryOffset, slotSize) {
+                const view = new DataView(buffer);
+                const start = entryOffset;
+                const end = Math.min(start + slotSize, buffer.byteLength - 11);
+                for (let i = start; i < end; i++) {
+                    const candidate = view.getInt32(i, true);
+                    if (candidate < 0) continue;
+                    if (view.getUint32(i + 4, true) !== 0xffffffff) continue;
+                    if (view.getUint32(i + 8, true) !== 0x00000800) continue;
+                    return candidate;
+                }
+                return null;
+            }
+
+            function parseSlotData(buffer, entryOffset) {
+                const view = new DataView(buffer);
+                let pos = entryOffset + 0x30;
+
+                // skip dynamic size values
+                for (let i = 0; i < 0x1400; i++) {
+                    pos += 4;
+                    const itemId = view.getUint32(pos, true);
+                    pos += 4;
+                    if (itemId !== 0) {
+                        const t = itemId & 0xf0000000;
+                        if (t === 0) pos += 13;
+                        else if (t === 0x10000000) pos += 8;
+                    }
+                }
+                pos += 0x34;
+
+                const vigor = view.getUint32(pos, true);
+                pos += 4;
+                const mind = view.getUint32(pos, true);
+                pos += 4;
+                const endurance = view.getUint32(pos, true);
+                pos += 4;
+                const strength = view.getUint32(pos, true);
+                pos += 4;
+                const dexterity = view.getUint32(pos, true);
+                pos += 4;
+                const intelligence = view.getUint32(pos, true);
+                pos += 4;
+                const faith = view.getUint32(pos, true);
+                pos += 4;
+                const arcane = view.getUint32(pos, true);
+                pos += 4;
+                pos += 99;
+
+                const archeType = view.getUint8(pos);
+
+                return {
+                    stats: {
+                        vigor,
+                        mind,
+                        endurance,
+                        strength,
+                        dexterity,
+                        intelligence,
+                        faith,
+                        arcane,
+                    },
+                    archeType,
+                };
+            }
+
+            // Parses a complete save file buffer.
+            // Returns an array of slot objects (active slots have stats/deaths populated).
+            // Throws on invalid or truncated files.
+            function parseSave(buffer) {
+                if (!validateBND4(buffer)) {
+                    throw new Error(
+                        "Not a valid BND4 file. Please use ER0000.sl2 or ER0000.co2.",
+                    );
+                }
+
+                const slots = readSummary(buffer);
+                for (const slot of slots) {
+                    if (!slot.isActive) continue;
+                    try {
+                        const { offset, size } = getSlotEntry(
+                            buffer,
+                            slot.slot,
+                        );
+                        const data = parseSlotData(buffer, offset);
+                        slot.archeType = data.archeType;
+                        slot.stats = data.stats;
+                        slot.deaths = findDeathCount(buffer, offset, size);
+                    } catch (e) {
+                        slot.archeType = null;
+                        slot.stats = null;
+                        slot.deaths = null;
+                        console.warn("Failed to parse slot", slot.slot, e);
+                    }
+                }
+                return slots;
+            }
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;");
+            }
+
+            function formatPlaytime(secs) {
+                const h = Math.floor(secs / 3600);
+                const m = Math.floor((secs % 3600) / 60);
+                return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+            }
+
+            const STAT_LABELS = [
+                "VIG",
+                "MND",
+                "END",
+                "STR",
+                "DEX",
+                "INT",
+                "FAI",
+                "ARC",
+            ];
+            const CLASS_NAMES = [
+                "Vagabond",
+                "Warrior",
+                "Hero",
+                "Bandit",
+                "Astrologer",
+                "Prophet",
+                "Confessor",
+                "Samurai",
+                "Prisoner",
+                "Wretch",
+            ];
+            function buildCard(slot) {
+                const className =
+                    slot.archeType != null
+                        ? (CLASS_NAMES[slot.archeType] ??
+                          `Type ${slot.archeType}`)
+                        : "\u2014";
+
+                const deathsHtml =
+                    slot.deaths != null
+                        ? `<div class="card-row"><span>Deaths</span><span class="val">${slot.deaths}</span></div>`
+                        : "";
+
+                let statsHtml = "";
+                if (slot.stats) {
+                    const vals = [
+                        slot.stats.vigor,
+                        slot.stats.mind,
+                        slot.stats.endurance,
+                        slot.stats.strength,
+                        slot.stats.dexterity,
+                        slot.stats.intelligence,
+                        slot.stats.faith,
+                        slot.stats.arcane,
+                    ];
+                    const cells = STAT_LABELS.map(
+                        (lbl, i) =>
+                            `<div class="stat-cell">` +
+                            `<span class="stat-label">${lbl}</span>` +
+                            `<span class="stat-value">${vals[i]}</span>` +
+                            `</div>`,
+                    ).join("");
+                    statsHtml = `<div class="card-divider"></div><div class="stat-grid">${cells}</div>`;
+                }
+
+                const card = document.createElement("div");
+                card.className = "card";
+                card.innerHTML =
+                    `<div class="card-name">${escapeHtml(slot.name)}</div>` +
+                    `<div class="card-level">Level <strong>${slot.level}</strong> &bull; ${escapeHtml(className)}</div>` +
+                    `<div class="card-divider"></div>` +
+                    `<div class="card-row"><span>Playtime</span><span class="val">${formatPlaytime(slot.playtimeSecs)}</span></div>` +
+                    deathsHtml +
+                    statsHtml;
+                return card;
+            }
+
+            // Renders active slots into the given container. Returns false if none are active.
+            function renderSlots(container, slots) {
+                const active = slots.filter((s) => s.isActive);
+                if (active.length === 0) return false;
+                for (const slot of active)
+                    container.appendChild(buildCard(slot));
+                return true;
+            }
+
+            const dropZone = document.getElementById("drop-zone");
+            const fileInput = document.getElementById("file-input");
+            const statusEl = document.getElementById("status");
+            const cardsEl = document.getElementById("cards");
+
+            function setStatus(html, cls = "info") {
+                statusEl.className = cls;
+                statusEl.innerHTML = html;
+            }
+
+            function clearStatus() {
+                statusEl.className = "";
+                statusEl.textContent = "";
+            }
+
+            function onFile(file) {
+                clearStatus();
+                cardsEl.innerHTML = "";
+
+                if (
+                    !file.name.endsWith(".sl2") &&
+                    !file.name.endsWith(".co2")
+                ) {
+                    setStatus(
+                        "Error: expected a <code>.sl2</code> or <code>.co2</code> file.",
+                        "error",
+                    );
+                    return;
+                }
+
+                setStatus('<span class="spinner"></span>Reading file\u2026');
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const slots = parseSave(e.target.result);
+                        const hasActive = renderSlots(cardsEl, slots);
+                        if (hasActive) {
+                            clearStatus();
+                        } else {
+                            setStatus(
+                                "No active character slots found. Is this a valid <code>.sl2</code> / <code>.co2</code>?",
+                                "error",
+                            );
+                        }
+                    } catch (err) {
+                        setStatus("Error: " + escapeHtml(err.message), "error");
+                        console.error(err);
+                    }
+                };
+                reader.onerror = () =>
+                    setStatus("Error: could not read file.", "error");
+                reader.readAsArrayBuffer(file);
+            }
+
+            dropZone.addEventListener("click", () => fileInput.click());
+            dropZone.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileInput.click();
+                }
+            });
+            dropZone.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                dropZone.classList.add("drag-over");
+            });
+            dropZone.addEventListener("dragleave", () =>
+                dropZone.classList.remove("drag-over"),
+            );
+            dropZone.addEventListener("drop", (e) => {
+                e.preventDefault();
+                dropZone.classList.remove("drag-over");
+                const file = e.dataTransfer.files[0];
+                if (file) onFile(file);
+            });
+            fileInput.addEventListener("change", () => {
+                if (fileInput.files[0]) onFile(fileInput.files[0]);
+                fileInput.value = "";
+            });
+        </script>
+    </body>
+</html>
